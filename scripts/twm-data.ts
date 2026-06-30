@@ -186,7 +186,9 @@ const NOT_LOGGED_IN_HELP = [
 type AuthOk = { ok: true; client: Client; session: Session };
 type AuthErr = { ok: false; code: number; message: string; help: string[] };
 
-async function authedClient(): Promise<AuthOk | AuthErr> {
+// Exported so the MCP server (scripts/twm-mcp.ts) authenticates through the
+// exact same session-restore path — one auth + security model, not two.
+export async function authedClient(): Promise<AuthOk | AuthErr> {
   const client = makeClient();
   if (!client) return { ok: false, code: 2, message: 'missing required environment', help: MISSING_ENV_HELP };
   const stored = loadStoredSession();
