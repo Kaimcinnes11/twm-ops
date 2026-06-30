@@ -7,6 +7,49 @@ dependency or a config only when a tool genuinely needs it.
 
 ## Tools
 
+### `scripts/twm-mcp.ts` — MCP server (venue content knowledge as Claude tools)
+
+A stdio [MCP](https://modelcontextprotocol.io) server (official TypeScript SDK,
+`@modelcontextprotocol/sdk`) that surfaces twm-hub's per-venue **content**
+knowledge to the TWM content team's Claude. Four read-only tools:
+
+- `search_venues` (query, optional limit) — venues by partial name (id, name,
+  town/county/country, status); empty result is a clean "no matches".
+- `get_venue_content_pack` (venue id or exact name) — the full context pack:
+  description/USPs/story/persona, brand voice (`content_plan_words_*`, CTAs,
+  sensitivities, examples), brand identity from `venue_brand_profiles`,
+  testimonials, approved learnings (`venue_content_learnings` +
+  `global_content_learnings`), and asset links. `venue_brand_profiles` RLS was
+  defined out-of-band, so that one section **degrades gracefully** (returns a
+  note) rather than failing the tool.
+- `get_venue_posts` (venue, optional limit) — recent `content_plan_posts`
+  (caption, media_urls, platforms, post_type, scheduled_for, client_status,
+  ai_rationale), newest scheduled first.
+- `get_venue_social_metrics` (venue) — the Metricool data already synced into
+  twm-hub (`venue_social_post_metrics`, `venue_social_insights`,
+  `venue_best_times`); no synced data → clean empty state.
+
+**Shared-login auth model.** The server does not log in itself: it restores the
+same `~/.twm-data/session.json` that `twm-data login` creates, via twm-data's
+exported `authedClient()` (one auth model, not two). The creator runs `node
+scripts/twm-data.ts login` once, then adds the server to their Claude config with
+the PUBLIC `SUPABASE_URL` + `SUPABASE_ANON_KEY`. Auth is restored per tool call,
+so the session stays alive across calls (no refresh timer to host).
+
+**Security model — anon key + RLS + deny-by-default, no service-role key.** Every
+read goes through twm-data's `selectClause()` chokepoint against a curated
+content allowlist in `scripts/twm-content.ts` (the pure, transport-free query
+layer). Never `select('*')`, never a secret column (`ghl_pit`,
+`portal_password_source`, `*_token`, …), never a confidential/financial table
+(`venue_subscriptions`, `venue_extra_charges`, `venue_performance`, invoices,
+expenses, founder/HR). Tool results are labelled JSON with null/empty stripped.
+The query layer is unit-tested in `src/test/twmMcp.test.ts` (stubbed client; it
+asserts every emitted select is `*`-free and secret-free, mirroring the
+deny-by-default test for `twm-data`).
+
+Run it: `node scripts/twm-mcp.ts` (speaks JSON-RPC on stdio; needs the two PUBLIC
+env vars). Allowlists/include-lists follow `twm-content-inventory-s4/report.md`.
+
 ### `scripts/twm-data.ts` — staff-facing read-only venues CLI
 
 Staff sign in with their **own** twm-hub email + password and read the `venues`
@@ -55,11 +98,16 @@ preserve behavior, verbs, TOON output, and exit codes when touching them. Regene
 ## Layout & checks
 
 ```
-scripts/      twm-data.ts, venue-cli.ts
+scripts/      twm-mcp.ts (MCP server) · twm-content.ts (pure content queries)
+              twm-data.ts (CLI + shared auth) · venue-cli.ts (helpers)
 src/integrations/supabase/types.ts   generated Supabase Database type (copied)
-src/test/     twmData.test.ts, venueCli.test.ts   vitest, stubbed client (no live DB)
+src/test/     twmMcp.test.ts, twmData.test.ts, venueCli.test.ts   vitest, stubbed client (no live DB)
 types/        node-readline-shim.d.ts              tsc-only shim (see below)
 ```
+
+`twm-content.ts` holds the content allowlists + query shapes with **no** MCP-SDK
+import, so the tests exercise them without the transport. `twm-mcp.ts` is the
+thin SDK wiring (tool registration + stdio + the shared `authedClient()`).
 
 - `npm test` → vitest (`vitest run`). Pure logic against a stubbed Supabase
   client; no live DB, no jsdom/react.

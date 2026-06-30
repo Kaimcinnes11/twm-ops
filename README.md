@@ -1,6 +1,87 @@
 # twm-ops
 
-Lean CLI/tools for the TWM marketing team.
+Lean CLI/tools for the TWM marketing team, plus an **MCP server** that pulls
+twm-hub's per-venue content knowledge live into the content team's Claude.
+
+- [twm-ops MCP server](#twm-ops-mcp-server) — venue content knowledge as Claude tools
+- [twm-data CLI](#twm-data) — the read-only venues CLI (and shared login)
+
+## twm-ops MCP server
+
+Copywriters and social media managers stop keeping venue knowledge in markdown
+files — their Claude pulls it live from twm-hub through this server. It speaks
+[MCP](https://modelcontextprotocol.io) over stdio and exposes four read-only
+tools. It **shares twm-data's login**: you run `twm-data login` once, and the
+server reads through that same session, so every read is RLS-scoped to you and
+never touches confidential data. There is no master key.
+
+### Setup (one time)
+
+```bash
+# 1. install
+npm install
+
+# 2. sign in once (shared with the CLI) — prompts for your twm-hub email + password
+node --env-file=.env scripts/twm-data.ts login
+```
+
+`login` saves your session to `~/.twm-data/session.json` (chmod 600). The MCP
+server restores it on every tool call.
+
+### Add it to Claude
+
+Use the exact `claude mcp add` command (replace the path + PUBLIC values):
+
+```bash
+claude mcp add twm-ops \
+  --env SUPABASE_URL=https://YOUR-PROJECT.supabase.co \
+  --env SUPABASE_ANON_KEY=YOUR-PUBLIC-ANON-KEY \
+  -- node /absolute/path/to/twm-ops/scripts/twm-mcp.ts
+```
+
+…or add the equivalent `.mcp.json` snippet (PUBLIC env only — never a service-role key):
+
+```json
+{
+  "mcpServers": {
+    "twm-ops": {
+      "command": "node",
+      "args": ["/absolute/path/to/twm-ops/scripts/twm-mcp.ts"],
+      "env": {
+        "SUPABASE_URL": "https://YOUR-PROJECT.supabase.co",
+        "SUPABASE_ANON_KEY": "YOUR-PUBLIC-ANON-KEY"
+      }
+    }
+  }
+}
+```
+
+`SUPABASE_URL` and `SUPABASE_ANON_KEY` are the same two PUBLIC values already in
+the web bundle — the ones in your `.env`.
+
+### Tools
+
+| Tool | Args | Returns |
+|------|------|---------|
+| `search_venues` | `query`, optional `limit` | Venues matching a partial name — id, name, town/county/country, status. Empty result is a clean "no matches". |
+| `get_venue_content_pack` | `venue` (id or exact name) | The full per-venue context pack: description, USPs, story, best-fit couples, biggest challenge, features/style/type; brand voice (words to use/avoid, CTAs, sensitivities, examples); brand identity (tone, target audience, differentiators, tagline, approved hashtags, photography style, handles, colours/fonts); testimonials; approved learnings (venue + global); asset links (socials, website, hero/Drive folders, brochures, Metricool). |
+| `get_venue_posts` | `venue`, optional `limit` | Recent content-plan posts, newest scheduled first — caption, media_urls, platforms, post_type, scheduled_for, client_status, ai_rationale. Real captions = the best voice examples. |
+| `get_venue_social_metrics` | `venue` | Metricool data already synced into twm-hub — post metrics (likes/reach/saves/caption/permalink), insights, and best times to post. No synced data → clean empty state. |
+
+`venue_brand_profiles` had its RLS defined out-of-band; if its read is blocked,
+`get_venue_content_pack` degrades gracefully — it returns the rest of the pack
+and notes the gap rather than failing.
+
+### Example asks (to the content team's Claude)
+
+- "Draft an Instagram caption for **The Old Barn** in their voice."
+- "What hashtags does **The Old Barn** use, and what words should I avoid?"
+- "Show me **The Old Barn**'s last 10 scheduled posts so I can match the style."
+
+### Output
+
+Tool results are clean, labelled JSON with null/empty fields stripped — small
+and easy for the consuming Claude to parse.
 
 ## twm-data
 
@@ -67,6 +148,12 @@ sees only their venues. There is **no service-role key anywhere** in this tool,
 and every query selects an explicit curated column allowlist (never `*`) with a
 secret denylist (`*password*`, `*_token`, `*secret*`, `*_key`, `*_pit`) enforced
 at the query layer, so confidential columns never reach the wire.
+
+The **MCP server uses the identical model** — it restores the same session and
+routes every read through the same deny-by-default `selectClause()` chokepoint.
+It never selects `*`, never a secret column, and never a confidential or
+financial table (`venue_subscriptions`, `venue_extra_charges`, `venue_performance`,
+invoices, expenses, founder/HR).
 
 ### Tests
 
