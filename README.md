@@ -58,6 +58,6 @@ Claude will search for the venue, pull its content pack and recent posts, read w
 
 ## Note on older setup files
 
-This repo also contains an earlier local/stdio MCP setup (`scripts/twm-mcp.ts`, `scripts/twm-data.ts`, `scripts/venue-cli.ts`, and the matching `setup.sh` flow).
+This repo also contains an earlier local/stdio MCP setup (`scripts/twm-mcp.ts`, `scripts/twm-data.ts`, `scripts/venue-cli.ts`).
 That approach is superseded by the hosted `claude mcp add` command above.
 The local scripts are kept as-is for reference; they are not needed for the content team workflow.
