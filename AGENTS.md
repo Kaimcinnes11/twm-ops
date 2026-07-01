@@ -100,6 +100,7 @@ preserve behavior, verbs, TOON output, and exit codes when touching them. Regene
 ```
 scripts/      twm-mcp.ts (MCP server) · twm-content.ts (pure content queries)
               twm-data.ts (CLI + shared auth) · venue-cli.ts (helpers)
+skills/       twm-content/SKILL.md   content-team Claude skill for the hosted twm-content MCP (see README)
 src/integrations/supabase/types.ts   generated Supabase Database type (copied)
 src/test/     twmMcp.test.ts, twmData.test.ts, venueCli.test.ts   vitest, stubbed client (no live DB)
 types/        node-readline-shim.d.ts              tsc-only shim (see below)
