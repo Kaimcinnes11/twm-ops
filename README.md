@@ -5,7 +5,7 @@ Connect once and your Claude pulls live venue data from twm-hub before writing a
 
 ## What this is
 
-`twm-content` is a hosted MCP server that gives your Claude direct access to every TWM venue's real profile: brand voice, approved words/hashtags, past posts, social metrics, and pricing context.
+`twm-content` is a hosted MCP server that gives your Claude direct access to every TWM venue's real profile: brand voice, approved hashtags, real published posts, social metrics, and pricing context.
 Before writing any Instagram caption, social post, or marketing email, your Claude fetches the venue's actual data instead of guessing.
 
 ## 1. Install the skill
@@ -49,10 +49,10 @@ Claude will search for the venue, pull its content pack and recent posts, read w
 
 | Tool | Returns |
 |------|---------|
-| `search_venues` | Venues matching a partial name — use to resolve the venue first. |
-| `get_venue_content_pack` | Full profile: description, story, USPs, features, type, location, brand voice (tone, audience, differentiators, approved hashtags, words to use/avoid, CTAs, sensitivities), brand identity (colours/fonts, handles), and pricing. |
-| `get_venue_posts` | Recent published posts with captions, platforms, post type, and engagement (likes/reach/saves). The best voice examples and a read on what performed. |
-| `get_venue_social_metrics` | Best times to post and raw social insights. |
+| `search_venues` | Venues matching a partial name (id, name, status, town, county, country) — use to resolve the venue first. |
+| `get_venue_content_pack` | One venue's full profile: name, status, location, description, story, USPs, features, type, best-fit couples; pricing (avg/lowest/highest wedding cost); brand voice and identity (tone of voice, target audience, key differentiators, highlights, tagline, approved hashtags, photography style); brand visuals (colours, fonts, logo, social handles); testimonials and asset links. |
+| `get_venue_posts` | The venue's recent real published posts from social: caption, platform, published date, permalink, and engagement (likes, comments, shares, saves, engagement rate, reach, impressions). Best voice examples and a read on what performed. |
+| `get_venue_social_metrics` | Best times to post and raw social insights (numbers for your Claude to interpret). |
 
 ---
 
